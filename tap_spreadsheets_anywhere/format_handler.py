@@ -5,7 +5,7 @@ from codecs import StreamReader
 from functools import cache
 from imaplib import IMAP4
 from io import StringIO, TextIOWrapper
-from urllib.parse import urlparse, urlunparse
+from urllib.parse import urlparse
 
 import httpx
 import msgraphfs.core
@@ -234,7 +234,10 @@ def get_streamreader(
 
     if parsed.scheme == "imap":
         fs = get_imap_fs(parsed.netloc)
-        path = uri.lstrip(urlunparse(parsed._replace(path="/")))
+        # Take the path after the host as is: `str.lstrip` strips a set of characters
+        # rather than a prefix (mangling a folder like `accounts`), and `parsed.path`
+        # loses anything after a `#` or `?` in an attachment filename.
+        path = uri.removeprefix(f"{parsed.scheme}://{parsed.netloc}/")
         return fs.open(
             path,
             open_mode,
