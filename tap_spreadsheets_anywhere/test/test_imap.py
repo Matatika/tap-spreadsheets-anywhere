@@ -1,6 +1,8 @@
 from unittest.mock import patch
 
-from tap_spreadsheets_anywhere.format_handler import get_imap_fs
+import pytest
+
+from tap_spreadsheets_anywhere.format_handler import get_imap_fs, get_streamreader
 
 HOST = "outlook.office365.com"
 TOKEN = {"access_token": "new-access-token", "refresh_token": "new-refresh-token"}
@@ -60,3 +62,23 @@ class TestGetImapFs:
             "username": "test-user",
             "password": "test-password",
         }
+
+
+class TestGetStreamreader:
+    @pytest.mark.parametrize(
+        ("uri", "expected_path"),
+        [
+            (f"imap://{HOST}/INBOX/12/data.csv", "INBOX/12/data.csv"),
+            # characters of the scheme and host lead the folder name
+            (f"imap://{HOST}/accounts/12/data.csv", "accounts/12/data.csv"),
+            (f"imap://{HOST}/office/12/data.csv", "office/12/data.csv"),
+            # URL delimiters in the attachment filename
+            (f"imap://{HOST}/INBOX/12/report #3?.csv", "INBOX/12/report #3?.csv"),
+        ],
+    )
+    def test_imap_path(self, uri, expected_path):
+        with patch("tap_spreadsheets_anywhere.format_handler.get_imap_fs") as get_fs:
+            get_streamreader(uri)
+
+        get_fs.assert_called_once_with(HOST)
+        assert get_fs.return_value.open.call_args.args[0] == expected_path
